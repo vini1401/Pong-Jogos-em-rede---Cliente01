@@ -11,7 +11,7 @@ public class UdpClientTwoClients : MonoBehaviour
     Thread receiveThread;
     IPEndPoint serverEP;
     int myId = -1;
-    Vector3 remotePos = Vector3.zero;
+    Vector3 remotePos;
 
     public GameObject localCube;
     public GameObject remoteCube;
@@ -19,6 +19,7 @@ public class UdpClientTwoClients : MonoBehaviour
     Rigidbody2D rb; // referência ao Rigidbody2D do bastão
 
     public float moveSpeed = 5f;
+    bool recebeuPosicao = false; // controle para não mover antes da primeira atualização
 
     void Start()
     {
@@ -33,6 +34,10 @@ public class UdpClientTwoClients : MonoBehaviour
 
         // pega o Rigidbody do bastão
         rb = localCube.GetComponent<Rigidbody2D>();
+
+        // 🔧 Correção principal:
+        // Garante que o bastão remoto comece onde está na cena (não vá para o centro)
+        remotePos = remoteCube.transform.position;
     }
 
     void FixedUpdate()
@@ -52,11 +57,15 @@ public class UdpClientTwoClients : MonoBehaviour
         client.Send(Encoding.UTF8.GetBytes(msg), msg.Length);
 
         // Atualiza posição do outro jogador suavemente
-        remoteCube.transform.position = Vector3.Lerp(
-            remoteCube.transform.position,
-            remotePos,
-            Time.deltaTime * 10f
-        );
+        // 🔧 Só faz o Lerp se já tiver recebido a primeira posição real
+        if (recebeuPosicao)
+        {
+            remoteCube.transform.position = Vector3.Lerp(
+                remoteCube.transform.position,
+                remotePos,
+                Time.deltaTime * 10f
+            );
+        }
     }
 
     void ReceiveData()
@@ -83,6 +92,9 @@ public class UdpClientTwoClients : MonoBehaviour
                         float x = float.Parse(parts[1], CultureInfo.InvariantCulture);
                         float y = float.Parse(parts[2], CultureInfo.InvariantCulture);
                         remotePos = new Vector3(x, y, 0);
+
+                        // marca que já recebeu posição do outro jogador
+                        recebeuPosicao = true;
                     }
                 }
             }
